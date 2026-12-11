@@ -1,0 +1,20 @@
+{
+  "name": "lockscreenpushcart",
+  "version": "1.0.0",
+  "description": "Owned Apple Wallet & Google Wallet lockscreen push notification and loyalty platform for e-commerce (Klaviyo, Shopify, Squarespace, Zapier).",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node test/integration.test.js"
+  },
+  "dependencies": {
+    "archiver": "^7.0.1",
+    "express": "^4.21.2",
+    "pg": "^8.13.1",
+    "qrcode": "^1.5.4"
+  }
+}

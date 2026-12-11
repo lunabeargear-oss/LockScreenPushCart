@@ -1,0 +1,9 @@
+node_modules/
+.env
+data/
+certs/
+*.pem
+*.p12
+*.p8
+*.pkpass
+.DS_Store

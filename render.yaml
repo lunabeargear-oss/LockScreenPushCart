@@ -1,0 +1,57 @@
+services:
+  - type: web
+    name: lockscreenpushcart
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: ADMIN_API_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: lockscreenpushcart-db
+          property: connectionString
+      # Gemini AI (Google AI Studio key for AI campaign copy & 1-to-1 push personalization)
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      # Squarespace Commerce API Key (Settings -> Developer Tools -> Developer API Keys -> Orders Read)
+      - key: SQUARESPACE_API_KEY
+        sync: false
+      # Apple Wallet & APNs (fill in once Apple Developer certs are generated)
+      - key: APPLE_TEAM_ID
+        sync: false
+      - key: APPLE_PASS_TYPE_ID
+        sync: false
+      - key: APPLE_PASS_CERT_PEM_B64
+        sync: false
+      - key: APPLE_PASS_KEY_PEM_B64
+        sync: false
+      - key: APPLE_PASS_KEY_PASSPHRASE
+        sync: false
+      - key: APPLE_WWDR_PEM_B64
+        sync: false
+      - key: APPLE_APNS_KEY_ID
+        sync: false
+      - key: APPLE_APNS_P8_B64
+        sync: false
+      # Google Wallet (fill in once Google Wallet Issuer & Service Account are ready)
+      - key: GOOGLE_WALLET_ISSUER_ID
+        sync: false
+      - key: GOOGLE_SERVICE_ACCOUNT_JSON_B64
+        sync: false
+
+databases:
+  - name: lockscreenpushcart-db
+    plan: free
+    databaseName: lockscreenpushcart
+    user: lockscreenpushcart_user

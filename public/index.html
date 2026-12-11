@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LockScreenPushCart AI (Gemini Edition) — Owned Wallet Push & Loyalty Studio</title>
+  <style>
+    :root {
+      --bg: #070B14;
+      --surface: #0F172A;
+      --surface-2: #151F35;
+      --border: #1E293B;
+      --border-strong: #334155;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --accent: #38BDF8;
+      --accent-dark: #0284C7;
+      --green: #22C55E;
+      --amber: #F59E0B;
+      --red: #EF4444;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select, textarea {
+      font-family: inherit;
+      color: var(--text);
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(7, 11, 20, 0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand-group { display: flex; align-items: center; gap: 12px; }
+    .logo-mark {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, #38BDF8, #2563EB);
+      display: grid; place-items: center; font-weight: 800; font-size: 16px; color: #FFF;
+    }
+    .brand-title { font-weight: 700; font-size: 16px; letter-spacing: -0.02em; }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+    .top-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      font-size: 11px; font-weight: 600; padding: 5px 10px; border-radius: 999px;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); }
+    .dot.live { background: var(--green); }
+    select.store-select {
+      background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 10px;
+      padding: 7px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .btn {
+      background: var(--accent); color: #082F49; border: none; border-radius: 10px;
+      padding: 8px 14px; font-size: 13px; font-weight: 700; cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn:hover { opacity: 0.92; }
+    .btn:active { transform: translateY(1px); }
+    .btn-ghost {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border-strong);
+    }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+    .btn-danger { background: rgba(239,68,68,0.16); color: #FCA5A5; border: 1px solid rgba(239,68,68,0.35); }
+
+    .layout {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 360px;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 1040px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .tabs {
+      display: flex; gap: 6px; flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px; margin-bottom: 18px;
+    }
+    .tab {
+      background: transparent; border: 1px solid transparent; color: var(--muted);
+      padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .tab.active {
+      background: var(--surface-2); color: var(--text); border-color: var(--border-strong);
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px;
+    }
+    @media (max-width: 720px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px; margin-bottom: 16px;
+    }
+    .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .kpi-val { font-size: 24px; font-weight: 800; margin-top: 6px; letter-spacing: -0.02em; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    h3 { margin: 0 0 12px; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } }
+    .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
+    .field label { font-size: 12px; font-weight: 600; color: var(--muted); }
+    .field input, .field select, .field textarea {
+      background: #090F1D; border: 1px solid var(--border-strong); border-radius: 10px;
+      padding: 9px 12px; font-size: 13px; width: 100%;
+    }
+    .field input[type="color"] { height: 38px; padding: 3px 6px; cursor: pointer; }
+    .preset-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .preset-chip {
+      font-size: 12px; padding: 6px 10px; border-radius: 999px;
+      background: var(--surface-2); border: 1px solid var(--border-strong);
+      color: #E2E8F0; cursor: pointer;
+    }
+    .preset-chip:hover { border-color: var(--accent); color: var(--accent); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th { text-align: left; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+    td { padding: 10px; border-bottom: 1px solid rgba(30,41,59,0.65); vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    }
+    .badge-Gold { background: rgba(245,158,11,0.2); color: #FCD34D; }
+    .badge-Silver { background: rgba(148,163,184,0.2); color: #E2E8F0; }
+    .badge-Bronze { background: rgba(56,189,248,0.16); color: #7DD3FC; }
+    .badge-ok { background: rgba(34,197,94,0.18); color: #86EFAC; }
+    .badge-warn { background: rgba(245,158,11,0.18); color: #FDE68A; }
+    .badge-err { background: rgba(239,68,68,0.2); color: #FCA5A5; }
+    pre.code {
+      background: #060A12; border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; font-size: 12px; overflow-x: auto; color: #BAE6FD; margin: 8px 0 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    /* Right Column: Live iPhone Lockscreen & Wallet Simulator */
+    .phone-wrap { position: sticky; top: 76px; }
+    .phone-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+    .phone-frame {
+      width: 100%;
+      background: linear-gradient(165deg, #111827 0%, #060913 100%);
+      border: 6px solid #1E293B;
+      border-radius: 42px;
+      padding: 16px 16px 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      min-height: 590px;
+      display: flex;
+      flex-direction: column;
+    }
+    .notch {
+      width: 110px; height: 24px; border-radius: 999px;
+      background: #020617; margin: 0 auto 16px;
+    }
+    .lock-clock { text-align: center; margin-bottom: 18px; }
+    .lock-date { font-size: 13px; color: #CBD5E1; font-weight: 500; }
+    .lock-time { font-size: 56px; font-weight: 700; letter-spacing: -0.04em; line-height: 1.05; }
+    .notif-stack { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+    .notif-card {
+      background: rgba(30, 41, 59, 0.85);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 18px;
+      padding: 12px 14px;
+      animation: popIn 0.25s ease-out;
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .notif-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: #CBD5E1; margin-bottom: 4px; }
+    .notif-app { display: flex; align-items: center; gap: 7px; font-weight: 700; color: #FFF; font-size: 12px; }
+    .notif-icon { width: 20px; height: 20px; border-radius: 5px; display: inline-block; }
+    .notif-body { font-size: 13px; color: #F1F5F9; line-height: 1.35; }
+
+    .wallet-pass {
+      border-radius: 18px; padding: 18px; color: #FFF;
+      border: 1px solid rgba(255,255,255,0.16);
+      box-shadow: 0 12px 28px rgba(0,0,0,0.35);
+      transition: background 0.25s ease;
+    }
+    .wp-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .wp-logo { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; }
+    .wp-tier-pill { font-size: 10px; font-weight: 800; padding: 4px 9px; border-radius: 999px; background: rgba(255,255,255,0.18); }
+    .wp-pts-label { font-size: 10px; letter-spacing: 0.07em; opacity: 0.8; }
+    .wp-pts { font-size: 36px; font-weight: 800; line-height: 1.1; margin: 2px 0 10px; }
+    .wp-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px; margin-bottom: 12px; }
+    .wp-meta span { display: block; opacity: 0.7; font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .wp-boost {
+      font-size: 11px; font-weight: 700; padding: 5px 10px; border-radius: 8px;
+      background: rgba(255,255,255,0.18); display: inline-block; margin-bottom: 10px;
+    }
+    .wp-qr {
+      background: #FFF; color: #0F172A; border-radius: 12px; padding: 10px;
+      text-align: center; font-size: 11px; font-weight: 700;
+    }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; z-index: 99;
+      background: #0F172A; border: 1px solid var(--accent); color: #FFF;
+      padding: 11px 16px; border-radius: 12px; font-size: 13px; font-weight: 600;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.45); display: none;
+    }
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: none;
+      place-items: center; z-index: 50; padding: 16px;
+    }
+    .modal-bg.open { display: grid; }
+    .modal { width: 100%; max-width: 440px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 18px; padding: 20px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-group">
+      <div class="logo-mark">LS</div>
+      <div>
+        <div class="brand-title">LockScreenPushCart · Gemini Edition</div>
+        <div class="brand-sub">Gemini-Powered Apple &amp; Google Wallet Lockscreen Channel</div>
+      </div>
+    </div>
+    <div class="top-controls">
+      <span class="pill" id="pill-db"><span class="dot"></span>DB: ...</span>
+      <span class="pill" id="pill-apple"><span class="dot"></span>Apple PassKit: ...</span>
+      <span class="pill" id="pill-google"><span class="dot"></span>Google: ...</span>
+      <span class="pill" id="pill-gemini"><span class="dot"></span>Gemini AI: ...</span>
+      <select class="store-select" id="storeSelect"></select>
+      <button class="btn btn-ghost btn-sm" id="btnNewStore">+ New Store</button>
+      <a class="btn btn-sm" id="btnOpenJoin" href="#" target="_blank" style="text-decoration:none">1-Tap Install Link</a>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section>
+      <div class="tabs" id="mainTabs">
+        <button class="tab active" data-tab="overview">Overview &amp; Attribution</button>
+        <button class="tab" data-tab="studio">Pass Studio &amp; Loyalty</button>
+        <button class="tab" data-tab="campaigns">Send Push Campaign</button>
+        <button class="tab" data-tab="members">Members &amp; Order Sim</button>
+        <button class="tab" data-tab="integrations">Klaviyo &amp; Webhooks</button>
+      </div>
+
+      <!-- TAB 1: OVERVIEW -->
+      <div class="panel active" id="tab-overview">
+        <div class="kpi-grid">
+          <div class="card">
+            <div class="kpi-label">Installed Passes</div>
+            <div class="kpi-val" id="kpi-installed">0</div>
+            <div class="kpi-sub" id="kpi-os">0 iOS · 0 Android</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Pushes Delivered</div>
+            <div class="kpi-val" id="kpi-pushes">0</div>
+            <div class="kpi-sub">Unlimited · $0.00 / send</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Push Click Rate</div>
+            <div class="kpi-val" id="kpi-ctr">0%</div>
+            <div class="kpi-sub" id="kpi-clicks">0 tracked clicks</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Attributed Revenue</div>
+            <div class="kpi-val" id="kpi-rev">$0</div>
+            <div class="kpi-sub" id="kpi-orders">0 attributed orders</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Recent Lockscreen Pushes <span style="font-size:12px;color:var(--muted);font-weight:500">Click "Test Click" to simulate customer click-through attribution</span></h3>
+          <div style="overflow-x:auto">
+            <table>
+              <thead>
+                <tr><th>Campaign</th><th>Message</th><th>Channel</th><th>Status</th><th>Clicks</th><th>Action</th></tr>
+              </thead>
+              <tbody id="pushesTable"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Tracked Orders &amp; Revenue Attribution</h3>
+          <div style="overflow-x:auto">
+            <table>
+              <thead>
+                <tr><th>Order</th><th>Customer</th><th>Subtotal</th><th>Points</th><th>Attribution</th></tr>
+              </thead>
+              <tbody id="ordersTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: PASS STUDIO & LOYALTY -->
+      <div class="panel" id="tab-studio">
+        <div class="card">
+          <h3>Pass Branding &amp; Dynamic Tier Colors</h3>
+          <div class="form-grid">
+            <div class="field"><label>Store Name</label><input id="st-name" /></div>
+            <div class="field"><label>Pass Header Logo Text</label><input id="st-logo" /></div>
+            <div class="field"><label>Store URL (for Auto-Discounts)</label><input id="st-domain" /></div>
+            <div class="field"><label>Points per $1 Spent</label><input id="st-ppd" type="number" /></div>
+            <div class="field"><label>Silver Tier Threshold (pts)</label><input id="st-silver" type="number" /></div>
+            <div class="field"><label>Gold Tier Threshold (pts)</label><input id="st-gold" type="number" /></div>
+            <div class="field"><label>Reward Threshold (pts)</label><input id="st-reward-pts" type="number" /></div>
+            <div class="field"><label>Reward Label</label><input id="st-reward-label" /></div>
+            <div class="field"><label>Auto-Applied Reward Code</label><input id="st-reward-code" /></div>
+            <div class="field"><label>Referral Bonus (pts) &amp; Friend Code</label>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                <input id="st-ref-pts" type="number" />
+                <input id="st-ref-code" />
+              </div>
+            </div>
+          </div>
+          <div class="form-grid" style="grid-template-columns:repeat(4,1fr);margin-top:6px">
+            <div class="field"><label>Bronze Card</label><input id="st-c-bronze" type="color" /></div>
+            <div class="field"><label>Silver Card</label><input id="st-c-silver" type="color" /></div>
+            <div class="field"><label>Gold Card</label><input id="st-c-gold" type="color" /></div>
+            <div class="field"><label>Accent</label><input id="st-c-accent" type="color" /></div>
+          </div>
+          <button class="btn" id="btnSaveStore">Save Pass &amp; Loyalty Settings</button>
+        </div>
+
+        <div class="card">
+          <h3>Points Boosts on Demand (2x Weekend / Drop Multiplier)</h3>
+          <p style="margin:0 0 12px;font-size:13px;color:var(--muted)">Activating a boost updates the pass badge across all members and fires a lockscreen notification automatically.</p>
+          <div class="form-grid" style="grid-template-columns:1fr 2fr 1fr">
+            <div class="field"><label>Multiplier</label>
+              <select id="boost-mult"><option value="2">2x Points</option><option value="3">3x Points</option><option value="1">Turn Off (1x)</option></select>
+            </div>
+            <div class="field"><label>Card Badge Label</label><input id="boost-label" value="2x POINTS · ENDS SUN" /></div>
+            <div class="field"><label>Duration (hrs)</label><input id="boost-hours" type="number" value="48" /></div>
+          </div>
+          <button class="btn" id="btnLaunchBoost">Activate Boost &amp; Push All Passes</button>
+        </div>
+      </div>
+
+      <!-- TAB 3: SEND PUSH CAMPAIGN -->
+      <div class="panel" id="tab-campaigns">
+        <div class="card">
+          <h3>Send Lockscreen Push Campaign</h3>
+          <div class="preset-row">
+            <button class="preset-chip" data-preset="cart">Abandoned Cart (15% Off)</button>
+            <button class="preset-chip" data-preset="flash">Flash Sale (24h Early Access)</button>
+            <button class="preset-chip" data-preset="winback">Winback ($10 VIP Credit)</button>
+            <button class="preset-chip" data-preset="drop">New Product Drop</button>
+          </div>
+          <div class="form-grid">
+            <div class="field"><label>Campaign Name</label><input id="cmp-name" value="VIP Early Access" /></div>
+            <div class="field"><label>Target Segment</label>
+              <select id="cmp-segment">
+                <option value="all">All Installed Passes</option>
+                <option value="Gold">Gold VIP Tier Only</option>
+                <option value="Silver">Silver VIP Tier Only</option>
+                <option value="Bronze">Bronze Tier Only</option>
+                <option value="ios">iPhone (Apple Wallet) Only</option>
+                <option value="android">Android (Google Wallet) Only</option>
+              </select>
+            </div>
+            <div class="field"><label>Notification Header</label><input id="cmp-title" value="VIP Early Access Unlocked" /></div>
+            <div class="field"><label>Auto-Applied Discount Code (optional)</label><input id="cmp-code" value="VIP20" /></div>
+          </div>
+          <div class="field">
+            <label>Lockscreen Message (keep under 120 chars for full iOS visibility)</label>
+            <textarea id="cmp-msg" rows="3">Your VIP pass unlocked 20% off early access — 24h only. Tap your pass to auto-apply at checkout.</textarea>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+            <button class="btn" id="btnSendCampaign">Fire Lockscreen Push Now</button>
+            <button class="btn btn-ghost" id="btnGeminiDraft">✨ Draft 3 Variants with Gemini</button>
+            <button class="btn btn-ghost" id="btnGeminiAutoSend">✨ Gemini 1-to-1 Auto-Personalize &amp; Send</button>
+          </div>
+          <div id="geminiVariantsBox" style="margin-top:14px;display:none"></div>
+        </div>
+      </div>
+
+      <!-- TAB 4: MEMBERS & ORDER SIM -->
+      <div class="panel" id="tab-members">
+        <div class="card">
+          <h3>Issue New VIP Pass</h3>
+          <div class="form-grid" style="grid-template-columns:1.2fr 1.4fr 0.8fr 0.7fr">
+            <div class="field"><label>Customer Name</label><input id="np-name" placeholder="Taylor Brooks" /></div>
+            <div class="field"><label>Email</label><input id="np-email" placeholder="taylor@example.com" /></div>
+            <div class="field"><label>Wallet OS</label>
+              <select id="np-os"><option value="ios">iOS (Apple)</option><option value="android">Android (Google)</option></select>
+            </div>
+            <div class="field"><label>Starting Pts</label><input id="np-pts" type="number" value="100" /></div>
+          </div>
+          <button class="btn" id="btnCreatePass">Issue Pass &amp; Sync Klaviyo</button>
+        </div>
+
+        <div class="card">
+          <h3>Order, Tier Upgrade &amp; Referral Simulator</h3>
+          <p style="margin:0 0 12px;font-size:12.5px;color:var(--muted)">Simulates a Shopify/Squarespace paid order webhook: awards points (with active boost), upgrades tiers, credits QR referrals, and attributes revenue to recent pushes.</p>
+          <div class="form-grid" style="grid-template-columns:1.4fr 0.8fr 1fr">
+            <div class="field"><label>Customer Email</label><input id="sim-email" value="alex@example.com" /></div>
+            <div class="field"><label>Order Subtotal ($)</label><input id="sim-subtotal" type="number" value="95" /></div>
+            <div class="field"><label>Referral Code Used (optional)</label><input id="sim-ref" placeholder="VIPXXXXXX" /></div>
+          </div>
+          <button class="btn" id="btnSimOrder">Simulate Paid Order Webhook</button>
+        </div>
+
+        <div class="card">
+          <h3>Active VIP Pass Members</h3>
+          <div style="overflow-x:auto">
+            <table>
+              <thead>
+                <tr><th>Member</th><th>OS</th><th>Tier</th><th>Points</th><th>Referral QR</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="passesTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 5: INTEGRATIONS -->
+      <div class="panel" id="tab-integrations">
+        <div class="card">
+          <h3>Store API Key &amp; 2-Way Klaviyo Sync</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label>Store Webhook API Key (`x-api-key`)</label>
+              <input id="int-apikey" readonly />
+            </div>
+            <div class="field">
+              <label>Klaviyo Private API Key (optional for 2-way profile sync)</label>
+              <input id="int-klaviyo" type="password" placeholder="pk_xxxxxxxxxxxxxxxx" />
+            </div>
+          </div>
+          <div class="field" style="margin-top:8px">
+            <label>Squarespace Commerce API Key (Orders: Read — auto-syncs every 5 min)</label>
+            <input id="int-sq" type="password" placeholder="Squarespace Commerce API Key" />
+          </div>
+          <div class="field" style="margin-top:8px">
+            <label>Gemini API Key (Google AI Studio — unlocks live Gemini 2.5 Flash copy &amp; 1-to-1 push selection)</label>
+            <input id="int-gemini" type="password" placeholder="AIzaSy..." />
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-sm" id="btnSaveKlaviyo">Save API Keys</button>
+            <button class="btn btn-ghost btn-sm" id="btnSyncSq">Sync Squarespace Orders Now</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>1-Line Squarespace Code Injection (Website Tools → Code Injection → Footer)</h3>
+          <pre class="code" id="code-embed"></pre>
+          <h3>1-Tap Smart Install Link (Drop into Klaviyo Emails, Popups &amp; Thank-You Pages)</h3>
+          <pre class="code" id="code-install"></pre>
+          <h3>Klaviyo Flow Webhook Action (Abandoned Cart / Winback / Post-Purchase)</h3>
+          <pre class="code" id="code-klaviyo"></pre>
+          <h3>Shopify / Squarespace Order Paid Webhook</h3>
+          <pre class="code" id="code-order"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: LIVE IPHONE SIMULATOR -->
+    <aside class="phone-wrap">
+      <div class="phone-tabs">
+        <button class="btn btn-sm" id="simModeLock">Lockscreen</button>
+        <button class="btn btn-ghost btn-sm" id="simModeWallet">Wallet Pass</button>
+        <select id="simPassSelect" class="store-select" style="flex:1;padding:6px 8px;font-size:12px"></select>
+      </div>
+      <div class="phone-frame">
+        <div class="notch"></div>
+
+        <!-- Lockscreen View -->
+        <div id="view-lock">
+          <div class="lock-clock">
+            <div class="lock-date" id="simDate">Thursday, December 10</div>
+            <div class="lock-time" id="simTime">9:41</div>
+          </div>
+          <div class="notif-stack" id="simNotifStack"></div>
+        </div>
+
+        <!-- Apple / Google Wallet Pass View -->
+        <div id="view-wallet" style="display:none">
+          <div class="wallet-pass" id="simPassCard">
+            <div class="wp-top">
+              <span class="wp-logo" id="wp-logo">LUNA BEAR VIP</span>
+              <span class="wp-tier-pill" id="wp-tier">SILVER</span>
+            </div>
+            <div class="wp-boost" id="wp-boost" style="display:none"></div>
+            <div class="wp-pts-label">POINTS BALANCE</div>
+            <div class="wp-pts" id="wp-pts">620</div>
+            <div class="wp-meta">
+              <div><span>MEMBER</span><strong id="wp-member">Alex Rivera</strong></div>
+              <div><span>REWARD</span><strong id="wp-reward">$10 Off Next Order</strong></div>
+            </div>
+            <div class="wp-qr">
+              <div id="wp-qr-svg" style="width:128px;height:128px;margin:0 auto 6px"></div>
+              <div id="wp-ref-code">Refer a friend: VIP...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- New Store Modal -->
+  <div class="modal-bg" id="newStoreModal">
+    <div class="modal">
+      <h3>Add Store / Brand Tenant</h3>
+      <div class="field"><label>Brand Name</label><input id="ns-name" placeholder="Acme Outdoor Co." /></div>
+      <div class="field"><label>URL Slug</label><input id="ns-slug" placeholder="acme-outdoor" /></div>
+      <div class="field"><label>Store Domain</label><input id="ns-domain" placeholder="https://acmeoutdoor.com" /></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+        <button class="btn btn-ghost btn-sm" id="btnCancelStore">Cancel</button>
+        <button class="btn btn-sm" id="btnConfirmStore">Create Store</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const state = {
+      status: null,
+      stores: [],
+      activeStore: null,
+      passes: [],
+      pushes: [],
+      orders: [],
+      analytics: null,
+      selectedPassId: null
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const fmtMoney = (cents) => '$' + (Number(cents || 0) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    function toast(msg) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => { el.style.display = 'none'; }, 3200);
+    }
+
+    async function api(path, opts = {}) {
+      const res = await fetch(path, {
+        headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+        ...opts
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    function tierColor(store, tier) {
+      if (!store) return '#1E293B';
+      if (tier === 'Gold') return store.color_gold;
+      if (tier === 'Silver') return store.color_silver;
+      return store.color_bronze;
+    }
+
+    function renderSimulator() {
+      const store = state.activeStore;
+      if (!store) return;
+      const pass = state.passes.find((p) => p.id === state.selectedPassId) || state.passes[0];
+
+      // Update Pass Preview
+      const bg = tierColor(store, pass ? pass.tier : 'Bronze');
+      $('simPassCard').style.background = `linear-gradient(155deg, ${bg}, #0B1222)`;
+      $('wp-logo').textContent = store.logo_text;
+      $('wp-tier').textContent = (pass ? pass.tier : 'VIP').toUpperCase();
+      $('wp-pts').textContent = (pass ? pass.points : 0).toLocaleString();
+      $('wp-member').textContent = pass ? pass.customer_name : 'VIP Member';
+      $('wp-reward').textContent = store.reward_label;
+      $('wp-ref-code').textContent = pass ? `Scan to refer (+${store.referral_bonus_points} pts): ${pass.referral_code}` : 'Scan to join VIP';
+
+      const hasBoost = store.active_boost_multiplier > 1;
+      $('wp-boost').style.display = hasBoost ? 'inline-block' : 'none';
+      $('wp-boost').textContent = store.active_boost_label || `${store.active_boost_multiplier}x POINTS ACTIVE`;
+      $('wp-qr-svg').innerHTML = `<img src="/api/v1/stores/${store.id}/qr.svg" width="124" height="124" alt="QR" />`;
+
+      // Update Lockscreen Notification Stack
+      const stack = $('simNotifStack');
+      const passPushes = pass
+        ? state.pushes.filter((p) => p.pass_id === pass.id).slice(0, 3)
+        : state.pushes.slice(0, 3);
+
+      const items = passPushes.length ? passPushes : [{
+        title: `${store.name} VIP`,
+        message: 'Your VIP Wallet pass is live. Send a test push from the left panel to see it land here!',
+        created_at: new Date().toISOString()
+      }];
+
+      stack.innerHTML = items.map((p, idx) => `
+        <div class="notif-card">
+          <div class="notif-head">
+            <span class="notif-app">
+              <span class="notif-icon" style="background:${store.accent_color}"></span>
+              ${escapeHtml(p.title || store.name)}
+            </span>
+            <span>${idx === 0 ? 'now' : `${idx * 2}m ago`}</span>
+          </div>
+          <div class="notif-body">${escapeHtml(p.message)}</div>
+        </div>
+      `).join('');
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function renderAll() {
+      const store = state.activeStore;
+      if (!store) return;
+
+      // Status pills
+      if (state.status) {
+        $('pill-db').innerHTML = `<span class="dot ${state.status.db_mode === 'postgres' ? 'live' : ''}"></span>DB: ${state.status.db_mode === 'postgres' ? 'Postgres' : 'Local'}`;
+        $('pill-apple').innerHTML = `<span class="dot ${state.status.apple_signing_live ? 'live' : ''}"></span>Apple: ${state.status.apple_signing_live ? 'Live' : 'Demo'}`;
+        $('pill-google').innerHTML = `<span class="dot ${state.status.google_wallet_live ? 'live' : ''}"></span>Google: ${state.status.google_wallet_live ? 'Live' : 'Demo'}`;
+        const gemLive = state.status.gemini_ai_live || Boolean(store.gemini_api_key);
+        $('pill-gemini').innerHTML = `<span class="dot ${gemLive ? 'live' : ''}"></span>Gemini AI: ${gemLive ? 'Live' : 'Smart Fallback'}`;
+      }
+
+      $('btnOpenJoin').href = `/join/${store.slug}`;
+
+      // Analytics KPIs
+      if (state.analytics) {
+        $('kpi-installed').textContent = state.analytics.installed_passes;
+        $('kpi-os').textContent = `${state.analytics.ios_passes} iOS · ${state.analytics.android_passes} Android`;
+        $('kpi-pushes').textContent = state.analytics.pushes_sent;
+        $('kpi-ctr').textContent = `${state.analytics.ctr_percent}%`;
+        $('kpi-clicks').textContent = `${state.analytics.pushes_clicked} clicked pushes`;
+        $('kpi-rev').textContent = fmtMoney(state.analytics.attributed_revenue_cents);
+        $('kpi-orders').textContent = `${state.analytics.click_through_orders} click · ${state.analytics.view_through_orders} view-through`;
+      }
+
+      // Store Studio fields
+      $('st-name').value = store.name;
+      $('st-logo').value = store.logo_text;
+      $('st-domain').value = store.domain;
+      $('st-ppd').value = store.points_per_dollar;
+      $('st-silver').value = store.tier_silver_points;
+      $('st-gold').value = store.tier_gold_points;
+      $('st-reward-pts').value = store.reward_threshold_points;
+      $('st-reward-label').value = store.reward_label;
+      $('st-reward-code').value = store.reward_discount_code;
+      $('st-ref-pts').value = store.referral_bonus_points;
+      $('st-ref-code').value = store.referral_friend_discount_code;
+      $('st-c-bronze').value = store.color_bronze;
+      $('st-c-silver').value = store.color_silver;
+      $('st-c-gold').value = store.color_gold;
+      $('st-c-accent').value = store.accent_color;
+
+      // Integrations code blocks
+      const base = (state.status && state.status.public_base_url) || window.location.origin;
+      $('int-apikey').value = store.api_key;
+      $('code-embed').textContent = `<script src="${base}/embed/${store.slug}.js" defer><\/script>`;
+      $('code-install').textContent = `${base}/join/${store.slug}?email={{ person.email }}&name={{ person.first_name }}`;
+      $('code-klaviyo').textContent = `POST ${base}/api/v1/webhooks/klaviyo/push
+Header: x-api-key: ${store.api_key}
+Body:
+{
+  "email": "{{ person.email }}",
+  "title": "${store.name} VIP",
+  "message": "Your cart is still waiting — tap your pass for 15% off!",
+  "discount_code": "VIP15",
+  "campaign_name": "Klaviyo Abandoned Cart"
+}`;
+      $('code-order').textContent = `POST ${base}/api/v1/webhooks/orders
+Header: x-api-key: ${store.api_key}
+Body:
+{
+  "order_id": "10482",
+  "customer_email": "alex@example.com",
+  "customer_name": "Alex Rivera",
+  "subtotal": 89.50,
+  "referral_code": ""
+}`;
+
+      // Pushes table
+      $('pushesTable').innerHTML = state.pushes.length ? state.pushes.slice(0, 15).map((p) => `
+        <tr>
+          <td><strong>${escapeHtml(p.campaign_name)}</strong><div style="font-size:11px;color:var(--muted)">${escapeHtml(p.source)}</div></td>
+          <td>${escapeHtml(p.message)}</td>
+          <td><code>${escapeHtml(p.channel)}</code></td>
+          <td><span class="badge ${p.status === 'sent' || p.status === 'simulated' ? 'badge-ok' : p.status === 'rate_limited' ? 'badge-warn' : 'badge-err'}">${escapeHtml(p.status)}</span></td>
+          <td>${p.click_count}</td>
+          <td><a class="btn btn-ghost btn-sm" href="/go/${p.click_token}" target="_blank" style="text-decoration:none">Test Click</a></td>
+        </tr>
+      `).join('') : '<tr><td colspan="6" style="color:var(--muted);text-align:center">No pushes sent yet. Fire one from the Send Push Campaign tab!</td></tr>';
+
+      // Orders table
+      $('ordersTable').innerHTML = state.orders.length ? state.orders.slice(0, 15).map((o) => `
+        <tr>
+          <td><code>#${escapeHtml(o.external_order_id)}</code></td>
+          <td>${escapeHtml(o.customer_email)}</td>
+          <td><strong>${fmtMoney(o.subtotal_cents)}</strong></td>
+          <td>+${o.points_awarded} pts</td>
+          <td><span class="badge ${o.attribution_type !== 'none' ? 'badge-ok' : 'badge-Silver'}">${escapeHtml(o.attribution_type)}</span></td>
+        </tr>
+      `).join('') : '<tr><td colspan="5" style="color:var(--muted);text-align:center">No orders tracked yet. Use the Order Simulator in Members tab to test!</td></tr>';
+
+      // Passes table & simulator dropdown
+      $('passesTable').innerHTML = state.passes.map((p) => `
+        <tr>
+          <td><strong>${escapeHtml(p.customer_name)}</strong><div style="font-size:11px;color:var(--muted)">${escapeHtml(p.customer_email)}</div></td>
+          <td><code>${escapeHtml(p.wallet_os)}</code></td>
+          <td><span class="badge badge-${escapeHtml(p.tier)}">${escapeHtml(p.tier)}</span></td>
+          <td><strong>${p.points.toLocaleString()}</strong></td>
+          <td><code>${escapeHtml(p.referral_code)}</code></td>
+          <td style="display:flex;gap:6px">
+            <a class="btn btn-ghost btn-sm" href="/api/v1/stores/${store.id}/passes/${p.id}/pkpass" style="text-decoration:none">.pkpass</a>
+            <button class="btn btn-sm" onclick="selectSimPass('${p.id}')">Preview</button>
+          </td>
+        </tr>
+      `).join('');
+
+      $('simPassSelect').innerHTML = state.passes.map((p) =>
+        `<option value="${p.id}" ${p.id === state.selectedPassId ? 'selected' : ''}>${escapeHtml(p.customer_name)} (${p.tier} · ${p.wallet_os})</option>`
+      ).join('');
+
+      renderSimulator();
+    }
+
+    window.selectSimPass = (id) => {
+      state.selectedPassId = id;
+      $('simPassSelect').value = id;
+      renderSimulator();
+    };
+
+    async function loadStoreData(storeId) {
+      const store = state.stores.find((s) => s.id === storeId) || state.stores[0];
+      if (!store) return;
+      state.activeStore = store;
+      const [passesRes, pushesRes, ordersRes, analyticsRes] = await Promise.all([
+        api(`/api/v1/stores/${store.id}/passes`),
+        api(`/api/v1/stores/${store.id}/pushes`),
+        api(`/api/v1/stores/${store.id}/orders`),
+        api(`/api/v1/stores/${store.id}/analytics`)
+      ]);
+      state.passes = passesRes.passes;
+      state.pushes = pushesRes.pushes;
+      state.orders = ordersRes.orders;
+      state.analytics = analyticsRes.analytics;
+      if (!state.selectedPassId || !state.passes.some((p) => p.id === state.selectedPassId)) {
+        state.selectedPassId = state.passes[0] ? state.passes[0].id : null;
+      }
+      renderAll();
+    }
+
+    async function boot() {
+      const [status, storesRes] = await Promise.all([api('/api/v1/status'), api('/api/v1/stores')]);
+      state.status = status;
+      state.stores = storesRes.stores;
+      $('storeSelect').innerHTML = state.stores.map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+      if (state.stores[0]) await loadStoreData(state.stores[0].id);
+    }
+
+    // Tabs
+    $('mainTabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('.tab');
+      if (!btn) return;
+      document.querySelectorAll('.tab').forEach((t) => t.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach((p) => p.classList.remove('active'));
+      btn.classList.add('active');
+      $('tab-' + btn.dataset.tab).classList.add('active');
+    });
+
+    $('storeSelect').addEventListener('change', (e) => loadStoreData(e.target.value));
+    $('simPassSelect').addEventListener('change', (e) => { state.selectedPassId = e.target.value; renderSimulator(); });
+
+    // Simulator Mode Toggle
+    $('simModeLock').addEventListener('click', () => {
+      $('view-lock').style.display = 'block';
+      $('view-wallet').style.display = 'none';
+      $('simModeLock').className = 'btn btn-sm';
+      $('simModeWallet').className = 'btn btn-ghost btn-sm';
+    });
+    $('simModeWallet').addEventListener('click', () => {
+      $('view-lock').style.display = 'none';
+      $('view-wallet').style.display = 'block';
+      $('simModeWallet').className = 'btn btn-sm';
+      $('simModeLock').className = 'btn btn-ghost btn-sm';
+    });
+
+    // Presets
+    const PRESETS = {
+      cart: { name: 'Abandoned Cart 30m', title: 'Still thinking it over?', code: 'CART15', msg: 'Your items are still waiting — tap your pass to unlock 15% off automatically.' },
+      flash: { name: 'Flash Sale VIP', title: 'VIP Flash Sale Live', code: 'FLASH25', msg: '25% off sitewide starts NOW for Wallet VIPs. Ends at midnight.' },
+      winback: { name: '60-Day Winback', title: 'We miss you!', code: 'COMEBACK10', msg: 'Here is $10 toward your next order — auto-applied when you tap your pass.' },
+      drop: { name: 'New Drop Early Access', title: 'New Drop Live First', code: 'VIPDROP', msg: 'Pass holders get 2-hour early access to our newest release before the public.' }
+    };
+    document.querySelectorAll('[data-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = PRESETS[btn.dataset.preset];
+        $('cmp-name').value = p.name;
+        $('cmp-title').value = p.title;
+        $('cmp-code').value = p.code;
+        $('cmp-msg').value = p.msg;
+      });
+    });
+
+    // Save Store Settings
+    $('btnSaveStore').addEventListener('click', async () => {
+      try {
+        const res = await api(`/api/v1/stores/${state.activeStore.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            name: $('st-name').value,
+            logo_text: $('st-logo').value,
+            domain: $('st-domain').value,
+            points_per_dollar: Number($('st-ppd').value),
+            tier_silver_points: Number($('st-silver').value),
+            tier_gold_points: Number($('st-gold').value),
+            reward_threshold_points: Number($('st-reward-pts').value),
+            reward_label: $('st-reward-label').value,
+            reward_discount_code: $('st-reward-code').value,
+            referral_bonus_points: Number($('st-ref-pts').value),
+            referral_friend_discount_code: $('st-ref-code').value,
+            color_bronze: $('st-c-bronze').value,
+            color_silver: $('st-c-silver').value,
+            color_gold: $('st-c-gold').value,
+            accent_color: $('st-c-accent').value
+          })
+        });
+        const idx = state.stores.findIndex((s) => s.id === res.store.id);
+        state.stores[idx] = res.store;
+        state.activeStore = res.store;
+        renderAll();
+        toast('Pass studio & loyalty settings saved!');
+      } catch (err) { toast('Error: ' + err.message); }
+    });
+
+    // Launch Boost
+    $('btnLaunchBoost').addEventListener('click', async () => {
+      try {
+        const res = await api(`/api/v1/stores/${state.activeStore.id}/boosts`, {
+          method: 'POST',
+          body: JSON.stringify({
+            multiplier: Number($('boost-mult').value),
+            label: $('boost-label').value,
+            hours: Number($('boost-hours').value),
+            broadcast: true
+          })
+        });
+        const idx = state.stores.findIndex((s) => s.id === res.store.id);
+        state.stores[idx] = res.store;
+        await loadStoreData(res.store.id);
+        toast(`Boost updated! Notified ${res.passes_notified} pass holders.`);
+      } catch (err) { toast('Error: ' + err.message); }
+    });
+
+    // Send Campaign
+    $('btnSendCampaign').addEventListener('click', async () => {
+      try {
+        const res = await api(`/api/v1/stores/${state.activeStore.id}/campaigns/send`, {
+          method: 'POST',
+          body: JSON.stringify({
+            campaign_name: $('cmp-name').value,
+            segment: $('cmp-segment').value,
+            title: $('cmp-title').value,
+            discount_code: $('cmp-code').value,
+            message: $('cmp-msg').value
+          })
+        });
+        await loadStoreData(state.activeStore.id);
+        $('simModeLock').click();
+        toast(`Push delivered to ${res.sent}/${res.targeted} passes${res.rate_limited ? ` (${res.rate_limited} Google 24h cap)` : ''}!`);
+      } catch (err) { toast('Error: ' + err.message); }
+    });
+
+
+    // Gemini AI Draft 3 Variants
+    $('btnGeminiDraft').addEventListener('click', async () => {
+      try {
+        $('btnGeminiDraft').textContent = '✨ Thinking with Gemini...';
+        const res = await api(`/api/v1/stores/${state.activeStore.id}/ai/draft-campaign`, {
+          method: 'POST',
+          body: JSON.stringify({
+            goal: $('cmp-name').value || 'VIP Flash Sale',
+            segment: $('cmp-segment').value,
+            discount_code: $('cmp-code').value
+          })
+        });
+        const box = $('geminiVariantsBox');
+        box.style.display = 'block';
+        box.innerHTML = `<div style="font-size:11.5px;color:var(--muted);margin-bottom:8px">Engine: <strong>${escapeHtml(res.engine)}</strong> — click any variant to load into composer:</div>` +
+          res.variants.map((v, i) => `
+            <div class="card" style="padding:12px;margin-bottom:8px;cursor:pointer;border-color:var(--border-strong)" data-vidx="${i}">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+                <strong style="font-size:13px">${escapeHtml(v.title)}</strong>
+                <span class="badge badge-Bronze">${escapeHtml(v.angle || 'AI')}</span>
+              </div>
+              <div style="font-size:12.5px;color:#E2E8F0">${escapeHtml(v.message)}</div>
+            </div>
+          `).join('');
+        box.querySelectorAll('[data-vidx]').forEach((el) => {
+          el.addEventListener('click', () => {
+            const v = res.variants[Number(el.dataset.vidx)];
+            $('cmp-title').value = v.title || '';
+            $('cmp-msg').value = v.message || '';
+            if (v.discount_code) $('cmp-code').value = v.discount_code;
+            toast('Loaded Gemini variant into composer!');
+          });
+        });
+      } catch (err) { toast('Gemini error: ' + err.message); }
+      finally { $('btnGeminiDraft').textContent = '✨ Draft 3 Variants with Gemini'; }
+    });
+
+    // Gemini AI 1-to-1 Personalized Send
+    $('btnGeminiAutoSend').addEventListener('click', async () => {
+      try {
+        $('btnGeminiAutoSend').textContent = '✨ Personalizing per member...';
+        const res = await api(`/api/v1/stores/${state.activeStore.id}/ai/personalized-send`, {
+          method: 'POST',
+          body: JSON.stringify({
+            segment: $('cmp-segment').value,
+            campaign_name: 'Gemini 1-to-1 Smart Push'
+          })
+        });
+        await loadStoreData(state.activeStore.id);
+        $('simModeLock').click();
+        toast(`Gemini crafted & sent ${res.sent}/${res.targeted} personalized 1-to-1 lockscreen pushes!`);
+      } catch (err) { toast('Gemini error: ' + err.message); }
+      finally { $('btnGeminiAutoSend').textContent = '✨ Gemini 1-to-1 Auto-Personalize & Send'; }
+    });
+
+    // Create Pass
+    $('btnCreatePass').addEventListener('click', async () => {
+      try {
+        const res = await api(`/api/v1/stores/${state.activeStore.id}/passes`, {
+          method: 'POST',
+          body: JSON.stringify({
+            customer_name: $('np-name').value,
+            customer_email: $('np-email').value,
+            wallet_os: $('np-os').value,
+            points: Number($('np-pts').value)
+          })
+        });
+        $('np-name').value = '';
+        $('np-email').value = '';
+        state.selectedPassId = res.pass.id;
+        await loadStoreData(state.activeStore.id);
+        toast(`VIP Pass issued (${res.pass.serial_number})!`);
+      } catch (err) { toast('Error: ' + err.message); }
+    });
+
+    // Simulate Order
+    $('btnSimOrder').addEventListener('click', async () => {
+      try {
+        const res = await api(`/api/v1/stores/${state.activeStore.id}/simulate-order`, {
+          method: 'POST',
+          body: JSON.stringify({
+            customer_email: $('sim-email').value,
+            subtotal_dollars: Number($('sim-subtotal').value),
+            referral_code: $('sim-ref').value.trim()
+          })
+        });
+        await loadStoreData(state.activeStore.id);
+        const upgradeNote = res.tier_upgraded ? ` · Upgraded ${res.tier_upgraded.from} → ${res.tier_upgraded.to}!` : '';
+        toast(`Order #${res.order.external_order_id}: +${res.order.points_awarded} pts (${res.order.attribution_type})${upgradeNote}`);
+      } catch (err) { toast('Error: ' + err.message); }
+    });
+
+    // Save Klaviyo Key
+    $('btnSaveKlaviyo').addEventListener('click', async () => {
+      try {
+        await api(`/api/v1/stores/${state.activeStore.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ klaviyo_api_key: $('int-klaviyo').value.trim(), squarespace_api_key: $('int-sq').value.trim(), gemini_api_key: $('int-gemini').value.trim() })
+        });
+        toast('Klaviyo, Squarespace & Gemini API keys saved!');
+      } catch (err) { toast('Error: ' + err.message); }
+    });
+
+    $('btnSyncSq').addEventListener('click', async () => {
+      try {
+        const res = await api(`/api/v1/stores/${state.activeStore.id}/sync-squarespace`, { method: 'POST' });
+        if (!res.synced) return toast('Squarespace sync skipped: ' + res.reason);
+        await loadStoreData(state.activeStore.id);
+        toast(`Squarespace synced: ${res.imported} new orders imported (${res.skipped} skipped).`);
+      } catch (err) { toast('Error: ' + err.message); }
+    });
+
+    // New Store Modal
+    $('btnNewStore').addEventListener('click', () => $('newStoreModal').classList.add('open'));
+    $('btnCancelStore').addEventListener('click', () => $('newStoreModal').classList.remove('open'));
+    $('btnConfirmStore').addEventListener('click', async () => {
+      try {
+        const res = await api('/api/v1/stores', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: $('ns-name').value,
+            slug: $('ns-slug').value,
+            domain: $('ns-domain').value
+          })
+        });
+        state.stores.push(res.store);
+        $('storeSelect').innerHTML = state.stores.map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+        $('storeSelect').value = res.store.id;
+        $('newStoreModal').classList.remove('open');
+        await loadStoreData(res.store.id);
+        toast(`Store "${res.store.name}" created!`);
+      } catch (err) { toast('Error: ' + err.message); }
+    });
+
+    boot().catch((err) => toast('Boot error: ' + err.message));
+  </script>
+</body>
+</html>
