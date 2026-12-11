@@ -13,12 +13,17 @@ function base64Url(input) {
     .replace(/\//g, '_');
 }
 
+function hasP8() {
+  return Boolean(process.env.APPLE_APNS_KEY_ID && process.env.APPLE_APNS_P8_B64);
+}
+
+/** APNs works with either a .p8 auth key (token auth) or the Pass Type ID certificate (.p12 / PEM pair). */
 function isApnsConfigured() {
+  if (!process.env.APPLE_TEAM_ID || !process.env.APPLE_PASS_TYPE_ID) return false;
+  if (hasP8()) return true;
   return Boolean(
-    process.env.APPLE_TEAM_ID &&
-    process.env.APPLE_PASS_TYPE_ID &&
-    process.env.APPLE_APNS_KEY_ID &&
-    process.env.APPLE_APNS_P8_B64
+    process.env.APPLE_PASS_CERT_P12_BASE64 ||
+    (process.env.APPLE_PASS_CERT_PEM_B64 && process.env.APPLE_PASS_KEY_PEM_B64)
   );
 }
 
@@ -67,9 +72,22 @@ async function sendApnsWalletWakeup(pushToken, passTypeId = process.env.APPLE_PA
     };
   }
 
-  const jwt = getApnsJwt();
+  let connectOpts = {};
+  const headers = {};
+  try {
+    if (hasP8()) {
+      headers.authorization = `bearer ${getApnsJwt()}`;
+    } else {
+      // Certificate-based APNs auth with the same Pass Type ID cert used for signing.
+      const { getAppleCertConfig } = require('./appleWallet');
+      const cfg = getAppleCertConfig();
+      connectOpts = { cert: cfg.certPem, key: cfg.keyPem, passphrase: cfg.passphrase || undefined };
+    }
+  } catch (err) {
+    return { ok: false, mode: 'live', detail: err.message };
+  }
   return new Promise((resolve) => {
-    const client = http2.connect('https://api.push.apple.com:443');
+    const client = http2.connect('https://api.push.apple.com:443', connectOpts);
     client.on('error', (err) => {
       resolve({ ok: false, mode: 'live', detail: err.message });
     });
@@ -77,7 +95,7 @@ async function sendApnsWalletWakeup(pushToken, passTypeId = process.env.APPLE_PA
     const req = client.request({
       ':method': 'POST',
       ':path': `/3/device/${pushToken}`,
-      authorization: `bearer ${jwt}`,
+      ...headers,
       'apns-topic': passTypeId,
       'apns-push-type': 'background',
       'content-type': 'application/json'

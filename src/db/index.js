@@ -42,6 +42,8 @@ class LockPassDB {
       fs.mkdirSync(dir, { recursive: true });
       if (fs.existsSync(this.filePath)) {
         this.state = JSON.parse(fs.readFileSync(this.filePath, 'utf8'));
+        this.state.carts = this.state.carts || [];
+        this.state.settings = this.state.settings || [];
       } else {
         this.state = {
           stores: [],
@@ -49,7 +51,9 @@ class LockPassDB {
           apple_registrations: [],
           pushes: [],
           orders: [],
-          points_ledger: []
+          points_ledger: [],
+          carts: [],
+          settings: []
         };
         this._persist();
       }
@@ -67,28 +71,32 @@ class LockPassDB {
 
   async _seedDefaultStoreIfEmpty() {
     const stores = await this.listStores();
-    if (stores.length > 0) return;
+    if (stores.length > 0) {
+      await this._migrateBrandColors(stores);
+      return;
+    }
 
     const store = await this.createStore({
       slug: 'luna-bear-gear',
       name: 'Luna Bear Gear',
       domain: 'https://lunabeargear.com',
-      logo_text: 'LUNA BEAR VIP',
+      logo_text: 'LUNA BEAR GEAR',
       points_per_dollar: 10,
       referral_bonus_points: 200,
       referral_friend_discount_code: 'FRIEND10',
       reward_threshold_points: 500,
       reward_discount_code: 'VIP10',
-      reward_label: '$10 Off Next Order',
+      reward_label: 'Free gift + VIP early access',
       tier_silver_points: 500,
       tier_gold_points: 1500,
-      color_bronze: '#1F3528',
-      color_silver: '#8E2924',
-      color_gold: '#C88332',
-      accent_color: '#FAF6F0'
+      color_bronze: '#1A3A2A',
+      color_silver: '#24513B',
+      color_gold: '#D4AF37',
+      accent_color: '#FAF6EE'
     });
 
-    // Seed two starter VIP passes so the dashboard and live simulator work right away
+    // Demo members are ONLY seeded when explicitly requested (never in production by default).
+    if (process.env.SEED_DEMO_DATA !== '1') return;
     const passA = await this.upsertPass(store.id, {
       customer_email: 'alex@example.com',
       customer_name: 'Alex Rivera',
@@ -114,6 +122,128 @@ class LockPassDB {
       delta: 620,
       reason: 'Welcome + Starter Demo Balance'
     });
+  }
+
+  /** One-time: move the original Luna Bear Gear store onto the official brand palette. */
+  async _migrateBrandColors(stores) {
+    const lbg = stores.find((s) => s.slug === 'luna-bear-gear');
+    // Brand rule: VIP perks / free gifts / early drops, not price-slashing copy.
+    if (lbg && /\$\s*\d+\s*off/i.test(lbg.reward_label || '')) {
+      await this.updateStore(lbg.id, { reward_label: 'Free gift + VIP early access' });
+    }
+    if (lbg && lbg.color_bronze === '#1F3528' && lbg.color_gold === '#C88332') {
+      await this.updateStore(lbg.id, {
+        color_bronze: '#1A3A2A',
+        color_silver: '#24513B',
+        color_gold: '#D4AF37',
+        accent_color: '#FAF6EE',
+        logo_text: 'LUNA BEAR GEAR'
+      });
+    }
+  }
+
+  async rotateStoreApiKey(id) {
+    const key = `lp_live_${crypto.randomBytes(16).toString('hex')}`;
+    if (this.mode === 'postgres') {
+      const { rows } = await this.pool.query('UPDATE stores SET api_key = $1 WHERE id = $2 RETURNING *', [key, id]);
+      return rows[0] || null;
+    }
+    const s = this.state.stores.find((x) => x.id === id);
+    if (!s) return null;
+    s.api_key = key;
+    this._persist();
+    return s;
+  }
+
+  // ---------------- SETTINGS (per store key/value) ----------------
+  async getSettings(storeId) {
+    if (this.mode === 'postgres') {
+      const { rows } = await this.pool.query('SELECT key, value FROM store_settings WHERE store_id = $1', [storeId]);
+      return Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    }
+    return Object.fromEntries(this.state.settings.filter((r) => r.store_id === storeId).map((r) => [r.key, r.value]));
+  }
+
+  async setSettings(storeId, obj) {
+    for (const [key, value] of Object.entries(obj)) {
+      if (this.mode === 'postgres') {
+        await this.pool.query(
+          `INSERT INTO store_settings (store_id, key, value) VALUES ($1, $2, $3)
+           ON CONFLICT (store_id, key) DO UPDATE SET value = EXCLUDED.value`,
+          [storeId, key, String(value)]
+        );
+      } else {
+        const row = this.state.settings.find((r) => r.store_id === storeId && r.key === key);
+        if (row) row.value = String(value);
+        else this.state.settings.push({ store_id: storeId, key, value: String(value) });
+      }
+    }
+    this._persist();
+  }
+
+  // ---------------- CARTS (Cart Pusher) ----------------
+  async getCart(passId) {
+    if (this.mode === 'postgres') {
+      const { rows } = await this.pool.query('SELECT * FROM carts WHERE pass_id = $1', [passId]);
+      return rows[0] || null;
+    }
+    return this.state.carts.find((c) => c.pass_id === passId) || null;
+  }
+
+  async upsertCart(cart) {
+    const row = {
+      pass_id: cart.pass_id,
+      store_id: cart.store_id,
+      item_count: Number(cart.item_count || 0),
+      cart_url: cart.cart_url || '',
+      state: cart.state || 'clear',
+      updated_at: cart.updated_at ? new Date(cart.updated_at).toISOString() : nowIso(),
+      checkout_started_at: cart.checkout_started_at || null,
+      alerted_at: cart.alerted_at || null,
+      recovered_at: cart.recovered_at || null
+    };
+    if (this.mode === 'postgres') {
+      const cols = Object.keys(row);
+      const vals = Object.values(row);
+      const ph = cols.map((_, i) => `${i + 1}`).join(', ');
+      const sets = cols.filter((c) => c !== 'pass_id').map((c) => `${c} = EXCLUDED.${c}`).join(', ');
+      const { rows } = await this.pool.query(
+        `INSERT INTO carts (${cols.join(', ')}) VALUES (${ph}) ON CONFLICT (pass_id) DO UPDATE SET ${sets} RETURNING *`,
+        vals
+      );
+      return rows[0];
+    }
+    const idx = this.state.carts.findIndex((c) => c.pass_id === row.pass_id);
+    if (idx === -1) this.state.carts.push(row);
+    else this.state.carts[idx] = row;
+    this._persist();
+    return row;
+  }
+
+  async listActiveCarts(storeId) {
+    if (this.mode === 'postgres') {
+      const { rows } = await this.pool.query(
+        "SELECT * FROM carts WHERE store_id = $1 AND state = 'active' AND item_count > 0",
+        [storeId]
+      );
+      return rows;
+    }
+    return this.state.carts.filter((c) => c.store_id === storeId && c.state === 'active' && c.item_count > 0);
+  }
+
+  async cartStats(storeId) {
+    let carts;
+    if (this.mode === 'postgres') {
+      ({ rows: carts } = await this.pool.query('SELECT state, recovered_at FROM carts WHERE store_id = $1', [storeId]));
+    } else {
+      carts = this.state.carts.filter((c) => c.store_id === storeId);
+    }
+    return {
+      active: carts.filter((c) => c.state === 'active').length,
+      alerted: carts.filter((c) => c.state === 'alerted').length,
+      suppressed: carts.filter((c) => c.state === 'suppressed').length,
+      recovered: carts.filter((c) => c.state === 'recovered' || c.recovered_at).length
+    };
   }
 
   // ---------------- STORES ----------------
@@ -170,7 +300,7 @@ class LockPassDB {
       referral_friend_discount_code: data.referral_friend_discount_code || 'WELCOME10',
       reward_threshold_points: Number(data.reward_threshold_points || 500),
       reward_discount_code: data.reward_discount_code || 'VIP10',
-      reward_label: data.reward_label || '$10 Off Order',
+      reward_label: data.reward_label || 'Free gift + VIP early access',
       tier_silver_points: Number(data.tier_silver_points || 500),
       tier_gold_points: Number(data.tier_gold_points || 1500),
       color_bronze: data.color_bronze || '#1E293B',

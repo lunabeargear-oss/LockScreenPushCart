@@ -11,6 +11,12 @@ services:
         value: production
       - key: PORT
         value: 10000
+      - key: ALLOWED_ORIGINS
+        value: https://www.lunabeargear.com,https://lunabeargear.com
+      - key: ABANDONED_CART_DELAY_MINUTES
+        value: "30"
+      - key: CART_ALERT_COOLDOWN_HOURS
+        value: "24"
       - key: PUBLIC_BASE_URL
         sync: false
       - key: ADMIN_API_KEY
@@ -32,6 +38,11 @@ services:
         sync: false
       - key: APPLE_PASS_TYPE_ID
         sync: false
+      # Easiest: one .p12 + its password (PEM vars below still work)
+      - key: APPLE_PASS_CERT_P12_BASE64
+        sync: false
+      - key: APPLE_PASS_CERT_PASSWORD
+        sync: false
       - key: APPLE_PASS_CERT_PEM_B64
         sync: false
       - key: APPLE_PASS_KEY_PEM_B64
@@ -50,8 +61,10 @@ services:
       - key: GOOGLE_SERVICE_ACCOUNT_JSON_B64
         sync: false
 
+# NOTE: Render's FREE Postgres expires after 30 days and is then deleted.
+# Use a paid plan (basic-256mb or higher) so members, passes and carts persist.
 databases:
   - name: lockscreenpushcart-db
-    plan: free
+    plan: basic-256mb
     databaseName: lockscreenpushcart
     user: lockscreenpushcart_user

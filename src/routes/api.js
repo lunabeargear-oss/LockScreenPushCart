@@ -10,20 +10,20 @@ const { dispatchPushToPass, processOrderEvent } = require('../services/loyalty')
 const { syncPassToKlaviyo } = require('../services/klaviyo');
 const { syncSquarespaceOrders } = require('../services/squarespace');
 const { isGeminiConfigured, generateCampaignCopy, pickPersonalizedPush } = require('../services/gemini');
+const { appleSigningError } = require('../services/appleWallet');
+const { requireAdmin, safeStore, safePass, stripMasked } = require('../auth');
+const { getCartSettings, saveCartSettings, simulateAbandonedCart, scanAbandonedCarts } = require('../services/cartPusher');
+
+// Public (no admin key): non-sensitive status booleans and brand images used by Wallet passes / <img> tags.
+const PUBLIC_PATHS = [/^\/status$/, /^\/stores\/[^/]+\/icon\.png$/, /^\/stores\/[^/]+\/qr\.svg$/];
 
 function createApiRouter(db) {
   const router = express.Router();
 
-  // Optional ADMIN_API_KEY protection in production when configured via header
+  // STRICT admin gate: every route except PUBLIC_PATHS needs ADMIN_API_KEY (missing or wrong => 401).
   router.use((req, res, next) => {
-    const adminKey = process.env.ADMIN_API_KEY;
-    if (process.env.NODE_ENV === 'production' && adminKey && req.path !== '/status' && !req.path.endsWith('/icon.png')) {
-      const provided = req.headers['x-admin-key'] || req.query.admin_key;
-      if (provided && provided !== adminKey) {
-        return res.status(401).json({ error: 'Invalid admin key' });
-      }
-    }
-    return next();
+    if (req.method === 'GET' && PUBLIC_PATHS.some((re) => re.test(req.path))) return next();
+    return requireAdmin(req, res, next);
   });
 
   router.get('/status', (req, res) => {
@@ -33,21 +33,43 @@ function createApiRouter(db) {
       apple_signing_live: isAppleSigningConfigured(),
       apple_apns_live: isApnsConfigured(),
       google_wallet_live: isGoogleWalletConfigured(),
-      gemini_ai_live: isGeminiConfigured(),
-      public_base_url: process.env.PUBLIC_BASE_URL || `${req.protocol}://${req.get('host')}`
+      gemini_ai_live: isGeminiConfigured()
+    });
+  });
+
+  router.get('/auth/check', (req, res) => res.json({ ok: true }));
+
+  /** Setup checklist for the dashboard (booleans only, never secret values). */
+  router.get('/setup', async (req, res) => {
+    const base = (process.env.PUBLIC_BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+    const stores = await db.listStores();
+    const store = stores.find((s) => s.slug === 'luna-bear-gear') || stores[0];
+    const appleErr = appleSigningError();
+    res.json({
+      items: [
+        { key: 'admin', label: 'Admin key (ADMIN_API_KEY)', ok: Boolean(process.env.ADMIN_API_KEY), hint: process.env.ADMIN_API_KEY ? 'Set' : 'Using the local dev key — set ADMIN_API_KEY before going live' },
+        { key: 'database', label: 'Database (Postgres)', ok: db.mode === 'postgres', hint: db.mode === 'postgres' ? 'Postgres connected' : 'Local JSON file — data is wiped on every Render deploy. Set DATABASE_URL.' },
+        { key: 'base_url', label: 'Public URL (PUBLIC_BASE_URL)', ok: Boolean(process.env.PUBLIC_BASE_URL), hint: process.env.PUBLIC_BASE_URL || 'Not set — using ' + base },
+        { key: 'gemini', label: 'Gemini API key', ok: isGeminiConfigured() || Boolean(store && store.gemini_api_key), hint: isGeminiConfigured() ? 'GEMINI_API_KEY set' : 'Smart fallback copy until GEMINI_API_KEY is set' },
+        { key: 'apple', label: 'Apple Wallet certificate', ok: isAppleSigningConfigured() && !appleErr, hint: appleErr || (isAppleSigningConfigured() ? 'Signing ready' : 'Add APPLE_PASS_CERT_P12_BASE64 + APPLE_PASS_CERT_PASSWORD + APPLE_WWDR_PEM_B64 + team/pass IDs') },
+        { key: 'apns', label: 'Apple push (APNs)', ok: isApnsConfigured(), hint: isApnsConfigured() ? 'Ready' : 'Uses the same .p12 (or an APNs .p8 key)' },
+        { key: 'google', label: 'Google Wallet key', ok: isGoogleWalletConfigured(), hint: isGoogleWalletConfigured() ? 'Issuer + service account ready' : 'Add GOOGLE_WALLET_ISSUER_ID + GOOGLE_SERVICE_ACCOUNT_JSON_B64' }
+      ],
+      snippet: store ? `<script src="${base}/embed/${store.slug}.js" defer></script>` : '',
+      join_url: store ? `${base}/join/${store.slug}` : ''
     });
   });
 
   // ---------------- STORES ----------------
   router.get('/stores', async (req, res) => {
     const stores = await db.listStores();
-    res.json({ stores });
+    res.json({ stores: stores.map((s) => safeStore(s, { includeWebhookKey: true })) });
   });
 
   router.post('/stores', async (req, res) => {
     try {
       const store = await db.createStore(req.body || {});
-      res.status(201).json({ store });
+      res.status(201).json({ store: safeStore(store, { includeWebhookKey: true }) });
     } catch (err) {
       res.status(400).json({ error: err.message });
     }
@@ -55,12 +77,51 @@ function createApiRouter(db) {
 
   router.patch('/stores/:storeId', async (req, res) => {
     try {
-      const store = await db.updateStore(req.params.storeId, req.body || {});
+      const store = await db.updateStore(req.params.storeId, stripMasked(req.body));
       if (!store) return res.status(404).json({ error: 'Store not found' });
-      res.json({ store });
+      res.json({ store: safeStore(store, { includeWebhookKey: true }) });
     } catch (err) {
       res.status(400).json({ error: err.message });
     }
+  });
+
+  /** Rotate the store's webhook key (Klaviyo / Zapier / order webhooks). The old key stops working immediately. */
+  router.post('/stores/:storeId/rotate-api-key', async (req, res) => {
+    const store = await db.rotateStoreApiKey(req.params.storeId);
+    if (!store) return res.status(404).json({ error: 'Store not found' });
+    res.json({ ok: true, store: safeStore(store, { includeWebhookKey: true }) });
+  });
+
+  // ---------------- CART PUSHER ----------------
+  router.get('/stores/:storeId/cart-pusher', async (req, res) => {
+    const store = await db.getStoreById(req.params.storeId);
+    if (!store) return res.status(404).json({ error: 'Store not found' });
+    res.json({ settings: await getCartSettings(db, store.id), stats: await db.cartStats(store.id) });
+  });
+
+  router.put('/stores/:storeId/cart-pusher', async (req, res) => {
+    try {
+      const store = await db.getStoreById(req.params.storeId);
+      if (!store) return res.status(404).json({ error: 'Store not found' });
+      res.json({ settings: await saveCartSettings(db, store.id, req.body || {}), stats: await db.cartStats(store.id) });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  router.post('/stores/:storeId/cart-pusher/simulate', async (req, res) => {
+    try {
+      const publicBaseUrl = process.env.PUBLIC_BASE_URL || `${req.protocol}://${req.get('host')}`;
+      const result = await simulateAbandonedCart(db, { storeId: req.params.storeId, passId: (req.body || {}).pass_id, publicBaseUrl });
+      res.json({ ok: true, result, stats: await db.cartStats(req.params.storeId) });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  router.post('/stores/:storeId/cart-pusher/scan', async (req, res) => {
+    const publicBaseUrl = process.env.PUBLIC_BASE_URL || `${req.protocol}://${req.get('host')}`;
+    res.json(await scanAbandonedCarts(db, { storeId: req.params.storeId, publicBaseUrl }));
   });
 
   router.get('/stores/:storeId/icon.png', async (req, res) => {
@@ -84,7 +145,7 @@ function createApiRouter(db) {
   // ---------------- PASSES ----------------
   router.get('/stores/:storeId/passes', async (req, res) => {
     const passes = await db.listPasses(req.params.storeId);
-    res.json({ passes });
+    res.json({ passes: passes.map(safePass) });
   });
 
   router.post('/stores/:storeId/passes', async (req, res) => {
@@ -106,8 +167,8 @@ function createApiRouter(db) {
       const baseUrl = (process.env.PUBLIC_BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
       syncPassToKlaviyo(store, pass, baseUrl).catch(() => {});
       res.status(201).json({
-        pass,
-        install_url: `${baseUrl}/join/${store.slug}?email=${encodeURIComponent(pass.customer_email)}&name=${encodeURIComponent(pass.customer_name)}`
+        pass: safePass(pass),
+        install_url: `${baseUrl}/join/${store.slug}/pass/${encodeURIComponent(pass.serial_number)}?t=${encodeURIComponent(pass.auth_token)}`
       });
     } catch (err) {
       res.status(400).json({ error: err.message });
@@ -330,7 +391,7 @@ function createApiRouter(db) {
         publicBaseUrl
       });
 
-      res.json(outcome);
+      res.json(outcome && outcome.pass ? { ...outcome, pass: safePass(outcome.pass) } : outcome);
     } catch (err) {
       res.status(400).json({ error: err.message });
     }

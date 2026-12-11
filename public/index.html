@@ -3,18 +3,19 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>LockScreenPushCart AI (Gemini Edition) — Owned Wallet Push & Loyalty Studio</title>
+  <title>Luna Bear Gear · LockScreenPushCart Admin</title>
+  <meta name="robots" content="noindex" />
   <style>
     :root {
-      --bg: #070B14;
-      --surface: #0F172A;
-      --surface-2: #151F35;
-      --border: #1E293B;
-      --border-strong: #334155;
-      --text: #F8FAFC;
-      --muted: #94A3B8;
-      --accent: #38BDF8;
-      --accent-dark: #0284C7;
+      --bg: #0F2118;
+      --surface: #1A3A2A;
+      --surface-2: #214632;
+      --border: #2C5640;
+      --border-strong: #3B6B51;
+      --text: #FAF6EE;
+      --muted: #BFCABD;
+      --accent: #D4AF37;
+      --accent-dark: #B8962A;
       --green: #22C55E;
       --amber: #F59E0B;
       --red: #EF4444;
@@ -229,15 +230,35 @@
     }
     .modal-bg.open { display: grid; }
     .modal { width: 100%; max-width: 440px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 18px; padding: 20px; }
+    .lp-login{position:fixed;inset:0;z-index:100;background:#0F2118;display:none;place-items:center;padding:16px}
+    .lp-login.open{display:grid}
+    .lp-login .box{width:100%;max-width:380px;background:#FAF6EE;color:#14261C;border:1px solid #D4AF37;border-radius:16px;padding:22px}
+    .lp-login h2{margin:0 0 6px;color:#1A3A2A}.lp-login p{margin:0 0 12px;font-size:13px;color:#3D4D43}
+    .lp-login input{width:100%;padding:12px;border:1px solid #CFC7B4;border-radius:10px;font-size:15px;margin-bottom:10px;color:#14261C;background:#fff}
+    .lp-login button{width:100%;padding:12px;border:0;border-radius:10px;background:#D4AF37;color:#1A3A2A;font-weight:800;font-size:15px;cursor:pointer}
+    .lp-login .err{color:#9B1C1C;font-size:13px;min-height:18px}
+    .chk{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
+    .chk .d{width:11px;height:11px;border-radius:50%;margin-top:4px;flex:none;background:#F59E0B}.chk .d.ok{background:#22C55E}
+    .chk small{display:block;color:var(--muted)}
+    .btn, .tab.active { color: #1A3A2A; }
+    .btn.btn-ghost { color: var(--text); }
   </style>
 </head>
 <body>
+  <div class="lp-login" id="lpLogin"><form class="box" id="lpLoginForm">
+    <h2>Luna Bear Gear admin</h2>
+    <p>Enter your admin key (Render → lockscreenpushcart → Environment → ADMIN_API_KEY).</p>
+    <input id="lpKey" type="password" autocomplete="current-password" placeholder="Admin key" required />
+    <label style="display:flex;gap:6px;font-size:12px;color:#3D4D43;margin-bottom:10px"><input type="checkbox" id="lpRemember" style="width:auto;margin:0" /> Remember on this device</label>
+    <div class="err" id="lpErr"></div>
+    <button type="submit">Sign in</button>
+  </form></div>
   <header class="topbar">
     <div class="brand-group">
-      <div class="logo-mark">LS</div>
+      <div class="logo-mark">LB</div>
       <div>
-        <div class="brand-title">LockScreenPushCart · Gemini Edition</div>
-        <div class="brand-sub">Gemini-Powered Apple &amp; Google Wallet Lockscreen Channel</div>
+        <div class="brand-title">Luna Bear Gear · LockScreenPushCart</div>
+        <div class="brand-sub">VIP Wallet Pass · Lock-screen alerts · Cart Pusher</div>
       </div>
     </div>
     <div class="top-controls">
@@ -247,6 +268,7 @@
       <span class="pill" id="pill-gemini"><span class="dot"></span>Gemini AI: ...</span>
       <select class="store-select" id="storeSelect"></select>
       <button class="btn btn-ghost btn-sm" id="btnNewStore">+ New Store</button>
+      <button class="btn btn-ghost btn-sm" id="btnLogout">Log out</button>
       <a class="btn btn-sm" id="btnOpenJoin" href="#" target="_blank" style="text-decoration:none">1-Tap Install Link</a>
     </div>
   </header>
@@ -254,15 +276,50 @@
   <main class="layout">
     <section>
       <div class="tabs" id="mainTabs">
-        <button class="tab active" data-tab="overview">Overview &amp; Attribution</button>
+        <button class="tab active" data-tab="cartpusher">Start Here: Blast, Cart Pusher &amp; Setup</button>
+        <button class="tab" data-tab="overview">Overview &amp; Attribution</button>
         <button class="tab" data-tab="studio">Pass Studio &amp; Loyalty</button>
         <button class="tab" data-tab="campaigns">Send Push Campaign</button>
         <button class="tab" data-tab="members">Members &amp; Order Sim</button>
         <button class="tab" data-tab="integrations">Klaviyo &amp; Webhooks</button>
       </div>
 
+      <!-- TAB 0: START HERE -->
+      <div class="panel active" id="tab-cartpusher">
+        <div class="card">
+          <h3>1. Send a lock-screen blast</h3>
+          <div class="field"><label>Message (shows on the lock screen)</label><textarea id="qb-msg" rows="2" maxlength="240" placeholder="New Garment Dyed drop is live — VIPs shop first + free gift with every order today"></textarea></div>
+          <div class="form-grid">
+            <div class="field"><label>Code (optional)</label><input id="qb-code" maxlength="40" placeholder="VIPGIFT" /></div>
+            <div class="field"><label>Link (optional)</label><input id="qb-url" placeholder="https://www.lunabeargear.com/shop" /></div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-sm" id="qb-all">Send to all pass holders</button><button class="btn btn-ghost btn-sm" id="qb-test">Send test to selected member</button></div>
+          <div id="qb-result" style="font-size:12px;color:var(--muted);margin-top:8px"></div>
+        </div>
+        <div class="card">
+          <h3>2. Cart Pusher (abandoned carts)</h3>
+          <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="cp-on" /> Turned on</label>
+          <div class="form-grid">
+            <div class="field"><label>Wait before reminder (minutes)</label><input id="cp-delay" type="number" min="1" /></div>
+            <div class="field"><label>Cooldown per customer (hours)</label><input id="cp-cool" type="number" min="0" /></div>
+          </div>
+          <div class="field"><label>Message ({count} = items, {code} = code)</label><textarea id="cp-msg" rows="2" maxlength="240"></textarea></div>
+          <div class="field"><label>Optional code</label><input id="cp-code" maxlength="40" placeholder="Leave blank for a plain reminder" /></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-sm" id="cp-save">Save</button><button class="btn btn-ghost btn-sm" id="cp-sim">Simulate abandoned cart</button></div>
+          <div id="cp-stats" style="font-size:12px;color:var(--muted);margin-top:8px"></div>
+        </div>
+        <div class="card">
+          <h3>3. Setup checklist</h3>
+          <div id="setupList"></div>
+          <h3 style="margin-top:14px">Squarespace Footer script (Code Injection → Footer)</h3>
+          <pre class="code" id="setup-snippet"></pre>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-sm" id="btnCopySnippet">Copy script tag</button><button class="btn btn-ghost btn-sm" id="btnRotateKey">Rotate webhook API key</button></div>
+          <div id="setup-note" style="font-size:12px;color:var(--muted);margin-top:8px"></div>
+        </div>
+      </div>
+
       <!-- TAB 1: OVERVIEW -->
-      <div class="panel active" id="tab-overview">
+      <div class="panel" id="tab-overview">
         <div class="kpi-grid">
           <div class="card">
             <div class="kpi-label">Installed Passes</div>
@@ -360,9 +417,9 @@
         <div class="card">
           <h3>Send Lockscreen Push Campaign</h3>
           <div class="preset-row">
-            <button class="preset-chip" data-preset="cart">Abandoned Cart (15% Off)</button>
+            <button class="preset-chip" data-preset="cart">Abandoned Cart (Free Gift)</button>
             <button class="preset-chip" data-preset="flash">Flash Sale (24h Early Access)</button>
-            <button class="preset-chip" data-preset="winback">Winback ($10 VIP Credit)</button>
+            <button class="preset-chip" data-preset="winback">Winback (VIP Perk)</button>
             <button class="preset-chip" data-preset="drop">New Product Drop</button>
           </div>
           <div class="form-grid">
@@ -382,7 +439,7 @@
           </div>
           <div class="field">
             <label>Lockscreen Message (keep under 120 chars for full iOS visibility)</label>
-            <textarea id="cmp-msg" rows="3">Your VIP pass unlocked 20% off early access — 24h only. Tap your pass to auto-apply at checkout.</textarea>
+            <textarea id="cmp-msg" rows="3">VIP early access is open — shop the new drop before anyone else. Tap your pass.</textarea>
           </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
             <button class="btn" id="btnSendCampaign">Fire Lockscreen Push Now</button>
@@ -504,7 +561,7 @@
             <div class="wp-pts" id="wp-pts">620</div>
             <div class="wp-meta">
               <div><span>MEMBER</span><strong id="wp-member">Alex Rivera</strong></div>
-              <div><span>REWARD</span><strong id="wp-reward">$10 Off Next Order</strong></div>
+              <div><span>REWARD</span><strong id="wp-reward">Free gift + VIP early access</strong></div>
             </div>
             <div class="wp-qr">
               <div id="wp-qr-svg" style="width:128px;height:128px;margin:0 auto 6px"></div>
@@ -555,12 +612,16 @@
       toast._t = setTimeout(() => { el.style.display = 'none'; }, 3200);
     }
 
+    const KEY_NAME = 'lp_admin_key';
+    function adminKey() { return sessionStorage.getItem(KEY_NAME) || localStorage.getItem(KEY_NAME) || ''; }
+    function showLogin(msg) { $('lpErr').textContent = msg || ''; $('lpLogin').classList.add('open'); setTimeout(() => $('lpKey').focus(), 50); }
     async function api(path, opts = {}) {
       const res = await fetch(path, {
-        headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
-        ...opts
+        ...opts,
+        headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey(), ...(opts.headers || {}) }
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 401) { showLogin(data.setup_required ? data.error : (adminKey() ? 'That key did not work.' : '')); throw new Error(data.error || 'Login required'); }
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       return data;
     }
@@ -669,15 +730,15 @@
       const base = (state.status && state.status.public_base_url) || window.location.origin;
       $('int-apikey').value = store.api_key;
       $('code-embed').textContent = `<script src="${base}/embed/${store.slug}.js" defer><\/script>`;
-      $('code-install').textContent = `${base}/join/${store.slug}?email={{ person.email }}&name={{ person.first_name }}`;
+      $('code-install').textContent = `${base}/join/${store.slug}`;
       $('code-klaviyo').textContent = `POST ${base}/api/v1/webhooks/klaviyo/push
 Header: x-api-key: ${store.api_key}
 Body:
 {
   "email": "{{ person.email }}",
   "title": "${store.name} VIP",
-  "message": "Your cart is still waiting — tap your pass for 15% off!",
-  "discount_code": "VIP15",
+  "message": "Your cart is still waiting — VIPs get a free gift with this order.",
+  "discount_code": "",
   "campaign_name": "Klaviyo Abandoned Cart"
 }`;
       $('code-order').textContent = `POST ${base}/api/v1/webhooks/orders
@@ -762,13 +823,69 @@ Body:
       renderAll();
     }
 
+    async function loadStartHere() {
+      const store = state.activeStore;
+      if (!store) return;
+      try {
+        const [setup, cp] = await Promise.all([api('/api/v1/setup'), api(`/api/v1/stores/${store.id}/cart-pusher`)]);
+        $('setupList').innerHTML = setup.items.map((i) => `<div class="chk"><span class="d ${i.ok ? 'ok' : ''}"></span><div><strong>${escapeHtml(i.label)}</strong><small>${escapeHtml(i.hint)}</small></div></div>`).join('');
+        $('setup-snippet').textContent = setup.snippet;
+        state.snippet = setup.snippet;
+        const s = cp.settings;
+        $('cp-on').checked = s.enabled; $('cp-delay').value = s.delay_minutes; $('cp-cool').value = s.cooldown_hours; $('cp-msg').value = s.template; $('cp-code').value = s.discount_code;
+        renderCartStats(cp.stats);
+      } catch (e) { /* login overlay handles 401 */ }
+    }
+    function renderCartStats(st) { $('cp-stats').textContent = `Active carts: ${st.active} · Reminded: ${st.alerted} · Held by cooldown: ${st.suppressed} · Recovered: ${st.recovered}`; }
+
     async function boot() {
+      if (!adminKey()) { showLogin(''); return; }
+      $('lpLogin').classList.remove('open');
       const [status, storesRes] = await Promise.all([api('/api/v1/status'), api('/api/v1/stores')]);
       state.status = status;
       state.stores = storesRes.stores;
       $('storeSelect').innerHTML = state.stores.map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
       if (state.stores[0]) await loadStoreData(state.stores[0].id);
+      await loadStartHere();
     }
+
+    $('lpLoginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const k = $('lpKey').value.trim();
+      sessionStorage.setItem(KEY_NAME, k);
+      if ($('lpRemember').checked) localStorage.setItem(KEY_NAME, k); else localStorage.removeItem(KEY_NAME);
+      try { await api('/api/v1/auth/check'); $('lpKey').value = ''; boot().catch((err) => toast(err.message)); }
+      catch (err) { sessionStorage.removeItem(KEY_NAME); localStorage.removeItem(KEY_NAME); }
+    });
+    $('btnLogout').addEventListener('click', () => { sessionStorage.removeItem(KEY_NAME); localStorage.removeItem(KEY_NAME); location.reload(); });
+    async function quickBlast(single) {
+      const store = state.activeStore; if (!store) return;
+      const message = $('qb-msg').value.trim(); if (!message) return toast('Write a message first');
+      if (!single && !confirm('Send this to ALL pass holders?')) return;
+      const body = { message, discount_code: $('qb-code').value.trim() || undefined, cta_url: $('qb-url').value.trim() || undefined, campaign_name: single ? 'Test Blast' : 'Lock-Screen Blast' };
+      if (single) { body.segment = 'single'; body.pass_id = state.selectedPassId; } else { body.segment = 'all'; }
+      try { const r = await api(`/api/v1/stores/${store.id}/campaigns/send`, { method: 'POST', body: JSON.stringify(body) }); $('qb-result').textContent = `Sent ${r.sent} of ${r.targeted}${r.rate_limited ? ' (' + r.rate_limited + ' held by Google 3/day cap)' : ''}.`; toast('Blast sent'); await loadStoreData(store.id); }
+      catch (err) { toast(err.message); }
+    }
+    $('qb-all').addEventListener('click', () => quickBlast(false));
+    $('qb-test').addEventListener('click', () => quickBlast(true));
+    $('cp-save').addEventListener('click', async () => {
+      const store = state.activeStore; if (!store) return;
+      try { const r = await api(`/api/v1/stores/${store.id}/cart-pusher`, { method: 'PUT', body: JSON.stringify({ enabled: $('cp-on').checked, delay_minutes: $('cp-delay').value, cooldown_hours: $('cp-cool').value, template: $('cp-msg').value, discount_code: $('cp-code').value }) }); renderCartStats(r.stats); toast('Cart Pusher saved'); }
+      catch (err) { toast(err.message); }
+    });
+    $('cp-sim').addEventListener('click', async () => {
+      const store = state.activeStore; if (!store) return;
+      try { const r = await api(`/api/v1/stores/${store.id}/cart-pusher/simulate`, { method: 'POST', body: JSON.stringify({ pass_id: state.selectedPassId || undefined }) }); renderCartStats(r.stats); toast('Cart reminder fired: ' + r.result.message); await loadStoreData(store.id); }
+      catch (err) { toast(err.message); }
+    });
+    $('btnCopySnippet').addEventListener('click', () => { navigator.clipboard ? navigator.clipboard.writeText(state.snippet || '').then(() => toast('Copied')) : toast('Select and copy manually'); });
+    $('btnRotateKey').addEventListener('click', async () => {
+      const store = state.activeStore; if (!store) return;
+      if (!confirm('Rotate the webhook API key? Klaviyo/Zapier/order webhooks must be updated with the new key.')) return;
+      try { const r = await api(`/api/v1/stores/${store.id}/rotate-api-key`, { method: 'POST', body: '{}' }); Object.assign(store, r.store); renderAll(); $('setup-note').textContent = 'New webhook key is in the Klaviyo & Webhooks tab. The old key no longer works.'; toast('Webhook key rotated'); }
+      catch (err) { toast(err.message); }
+    });
 
     // Tabs
     $('mainTabs').addEventListener('click', (e) => {
@@ -799,9 +916,9 @@ Body:
 
     // Presets
     const PRESETS = {
-      cart: { name: 'Abandoned Cart 30m', title: 'Still thinking it over?', code: 'CART15', msg: 'Your items are still waiting — tap your pass to unlock 15% off automatically.' },
-      flash: { name: 'Flash Sale VIP', title: 'VIP Flash Sale Live', code: 'FLASH25', msg: '25% off sitewide starts NOW for Wallet VIPs. Ends at midnight.' },
-      winback: { name: '60-Day Winback', title: 'We miss you!', code: 'COMEBACK10', msg: 'Here is $10 toward your next order — auto-applied when you tap your pass.' },
+      cart: { name: 'Abandoned Cart 30m', title: 'Still thinking it over?', code: '', msg: 'Your items are still waiting — VIPs get a free gift with this order. Tap your pass to finish checkout.' },
+      flash: { name: 'Flash Sale VIP', title: 'VIP Flash Sale Live', code: '', msg: 'VIP early access is live NOW — new drop for Wallet VIPs before it hits the site.' },
+      winback: { name: '60-Day Winback', title: 'We miss you!', code: '', msg: 'We miss you! A free gift is waiting with your next order — tap your pass.' },
       drop: { name: 'New Drop Early Access', title: 'New Drop Live First', code: 'VIPDROP', msg: 'Pass holders get 2-hour early access to our newest release before the public.' }
     };
     document.querySelectorAll('[data-preset]').forEach((btn) => {

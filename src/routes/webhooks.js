@@ -2,12 +2,13 @@
 
 const express = require('express');
 const { dispatchPushToPass, processOrderEvent } = require('../services/loyalty');
+const { safePass } = require('../auth');
 
 function createWebhooksRouter(db) {
   const router = express.Router();
 
   async function resolveStoreFromKey(req, res) {
-    const apiKey = req.headers['x-api-key'] || req.query.api_key;
+    const apiKey = req.headers['x-api-key'] || req.query.api_key; // query kept for Zapier/Klaviyo backwards compat
     const store = await db.getStoreByApiKey(apiKey);
     if (!store) {
       res.status(401).json({ error: 'Invalid or missing x-api-key header.' });
@@ -109,7 +110,7 @@ function createWebhooksRouter(db) {
         publicBaseUrl
       });
 
-      return res.status(200).json(outcome);
+      return res.status(200).json(outcome && outcome.pass ? { ...outcome, pass: safePass(outcome.pass) } : outcome);
     } catch (err) {
       return res.status(400).json({ error: err.message });
     }

@@ -2,6 +2,18 @@
 
 Your self-hosted, multi-tenant alternative to Lockscreen.ai. Turn Apple Wallet and Google Wallet passes into an unlimited lockscreen push, loyalty, referral, and revenue-attribution channel plugged directly into Klaviyo, Shopify, Squarespace, or Zapier.
 
+## Upgrade notes (Dec 2026): security, Cart Pusher, Luna Bear Gear branding
+
+- **Admin lockdown:** every `/api/v1` admin route needs `ADMIN_API_KEY` (header `x-admin-key` or `Authorization: Bearer`). A missing or wrong key gets 401. In production with no key set, admin stays **locked**. The dashboard at `/` has a sign-in screen. Store keys and pass tokens are never sent to the public. Only `/api/v1/status` (true/false flags only), the brand icon and the QR code are public.
+- **Rotate the webhook key:** go to Dashboard → Start Here → **Rotate webhook API key**, then update Klaviyo, Zapier and order webhooks with the new key.
+- **Cart Pusher:** `/embed/luna-bear-gear.js` (same URL) watches the Squarespace cart for VIP pass holders. After 30 minutes it sends a lock-screen reminder, with a 24-hour cooldown per customer, and counts the cart as recovered when an order comes in. You can change these settings and test with **Simulate abandoned cart** in the dashboard. Klaviyo webhooks still work as a second path.
+- **Embed UX:** the pill uses forest green, gold and cream, sits bottom-left by default (it stays clear of the George mascot), can be dismissed (stays hidden for 14 days) and is hidden on `/cart` and `/checkout`. Options: `data-position="right"`, `data-bottom="18"`, `data-side="16"`.
+- **Join:** `/join/luna-bear-gear` is a POST form with an opt-in consent box. No email or name goes in URLs. Each customer gets a private wallet page `/join/:slug/pass/:serial?t=<token>`.
+- **Copy rule:** the default customer copy offers VIP perks, early drops and free gifts, never "$10 Off". Admins can still type any message.
+- **Apple:** one `.p12` (`APPLE_PASS_CERT_P12_BASE64` + `APPLE_PASS_CERT_PASSWORD`) is enough for signing and push. The old PEM and `.p8` variables still work.
+- **Persistence:** without `DATABASE_URL`, data lives in a local JSON file that is **wiped on every Render deploy**. Attach Postgres. Render's free Postgres expires after 30 days, so use a paid Postgres plan (render.yaml now asks for `basic-256mb`). `/health` reports `db_mode` and uptime.
+- **Local dev:** `npm start` uses admin key `lp_dev_secret_change_me`. `SEED_DEMO_DATA=1` adds the demo members.
+
 ## What's Inside
 - **Gemini AI Engine (`src/services/gemini.js`)**: Powered by `gemini-2.5-flash` (with automatic smart fallback) to draft 3 lockscreen-length push variants per campaign and run 1-to-1 *"AI picks the message"* personalization based on each member's tier trajectory, points balance, and order history.
 - **Native Squarespace Commerce Sync & 1-Line Embed**: Auto-polls Squarespace Orders every 5 minutes and injects a floating VIP Pass widget + post-purchase claim modal via `/embed/:storeSlug.js`.
@@ -57,8 +69,8 @@ Add a **Webhook** action inside any Klaviyo Flow (Abandoned Checkout, Abandoned 
 {
   "email": "{{ person.email }}",
   "title": "Luna Bear Gear VIP",
-  "message": "Your cart is still waiting — tap your pass for 15% off.",
-  "discount_code": "VIP15",
+  "message": "Your cart is still waiting — VIPs get a free gift with this order.",
+  "discount_code": "",
   "campaign_name": "Abandoned Cart 30m"
 }
 ```

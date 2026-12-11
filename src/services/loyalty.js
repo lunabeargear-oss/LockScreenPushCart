@@ -212,6 +212,13 @@ async function processOrderEvent({
     return { duplicate: true, message: 'Order already processed.' };
   }
 
+  // Cart Pusher: an order after a cart reminder counts as a recovered cart.
+  try {
+    await require('./cartPusher').markRecoveredForPass(db, pass.id);
+  } catch (err) {
+    console.error('[cart-pusher] recovery mark failed:', err.message);
+  }
+
   const newPoints = Number(pass.points) + pointsAwarded;
   const newLifetime = Number(pass.lifetime_points) + pointsAwarded;
   const oldTier = pass.tier;

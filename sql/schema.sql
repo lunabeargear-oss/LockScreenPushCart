@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS stores (
   referral_friend_discount_code TEXT DEFAULT 'WELCOME10',
   reward_threshold_points INTEGER DEFAULT 500,
   reward_discount_code TEXT DEFAULT 'VIP10',
-  reward_label TEXT DEFAULT '$10 Off Order',
+  reward_label TEXT DEFAULT 'Free gift + VIP early access',
   tier_silver_points INTEGER DEFAULT 500,
   tier_gold_points INTEGER DEFAULT 1500,
   color_bronze TEXT DEFAULT '#1F3528',
@@ -110,3 +110,26 @@ CREATE INDEX IF NOT EXISTS idx_passes_store_email ON passes(store_id, customer_e
 CREATE INDEX IF NOT EXISTS idx_pushes_pass_created ON pushes(pass_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_apple_reg_device ON apple_registrations(device_library_id, pass_type_id);
 CREATE INDEX IF NOT EXISTS idx_orders_store_created ON orders(store_id, created_at DESC);
+
+-- ---- Upgrade: Cart Pusher + per-store settings (idempotent) ----
+ALTER TABLE passes ADD COLUMN IF NOT EXISTS last_cart_alert_at TIMESTAMPTZ;
+
+CREATE TABLE IF NOT EXISTS store_settings (
+  store_id TEXT NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+  key TEXT NOT NULL,
+  value TEXT NOT NULL,
+  PRIMARY KEY (store_id, key)
+);
+
+CREATE TABLE IF NOT EXISTS carts (
+  pass_id TEXT PRIMARY KEY REFERENCES passes(id) ON DELETE CASCADE,
+  store_id TEXT NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+  item_count INTEGER NOT NULL DEFAULT 0,
+  cart_url TEXT DEFAULT '',
+  state TEXT NOT NULL DEFAULT 'clear', -- clear | active | alerted | suppressed | recovered
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  checkout_started_at TIMESTAMPTZ,
+  alerted_at TIMESTAMPTZ,
+  recovered_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_carts_store_state ON carts(store_id, state);

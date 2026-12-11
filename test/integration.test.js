@@ -11,6 +11,16 @@ const { generatePkpassBuffer } = require('../src/services/appleWallet');
 async function runTests() {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lockpass-test-'));
   process.env.LOCAL_DB_PATH = path.join(tmpDir, 'test-db.json');
+  process.env.SEED_DEMO_DATA = '1';
+  process.env.ADMIN_API_KEY = 'test_admin_key';
+  // Admin calls now require the key; webhooks keep using the store x-api-key.
+  const realFetch = global.fetch;
+  global.fetch = (url, opts = {}) => {
+    if (/\/api\/v1\//.test(String(url)) && !/\/webhooks\//.test(String(url))) {
+      opts = { ...opts, headers: { ...(opts.headers || {}), 'x-admin-key': 'test_admin_key' } };
+    }
+    return realFetch(url, opts);
+  };
 
   const { app, db } = await createApp();
   const server = await new Promise((resolve) => {
@@ -39,8 +49,10 @@ async function runTests() {
       })
     })).json();
     assert.ok(passRes.pass.serial_number.startsWith('LP-'));
+    assert.strictEqual(passRes.pass.auth_token, undefined, 'auth_token must not leak in admin API responses');
+    passRes.pass = await db.getPassBySerial(passRes.pass.serial_number);
 
-    const joinHtml = await (await fetch(`${base}/join/${store.slug}?email=sam@test.io`)).text();
+    const joinHtml = await (await fetch(passRes.install_url)).text();
     assert.ok(joinHtml.includes('Add to Apple Wallet'), 'Join page should render Apple Wallet button');
 
     console.log('3. Testing Real .pkpass ZIP + OpenSSL PKCS#7 DER Signing...');
@@ -201,7 +213,7 @@ async function runTests() {
   }
 }
 
-runTests().catch((err) => {
+runTests().then(() => process.exit(0)).catch((err) => {
   console.error('TEST FAILED:', err);
   process.exit(1);
 });

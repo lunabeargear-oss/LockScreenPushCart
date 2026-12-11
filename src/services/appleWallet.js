@@ -19,14 +19,78 @@ function getTierColor(store, tier) {
   return store.color_bronze || '#1E293B';
 }
 
+function wwdrB64() {
+  return process.env.APPLE_WWDR_PEM_B64 || process.env.APPLE_WWDR_CERT_PEM_BASE64 || '';
+}
+
+function hasPemPair() {
+  return Boolean(process.env.APPLE_PASS_CERT_PEM_B64 && process.env.APPLE_PASS_KEY_PEM_B64);
+}
+
+function hasP12() {
+  return Boolean(process.env.APPLE_PASS_CERT_P12_BASE64);
+}
+
 function isAppleSigningConfigured() {
   return Boolean(
     process.env.APPLE_TEAM_ID &&
     process.env.APPLE_PASS_TYPE_ID &&
-    process.env.APPLE_PASS_CERT_PEM_B64 &&
-    process.env.APPLE_PASS_KEY_PEM_B64 &&
-    process.env.APPLE_WWDR_PEM_B64
+    wwdrB64() &&
+    (hasPemPair() || hasP12())
   );
+}
+
+let p12Cache = { key: '', value: null };
+
+/** Convert a base64 .p12 (+ password) into PEM cert + unencrypted PEM key via the openssl CLI. */
+function pemFromP12(p12B64, password) {
+  const cacheKey = crypto.createHash('sha256').update(p12B64 + '|' + password).digest('hex');
+  if (p12Cache.key === cacheKey) return p12Cache.value;
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'p12-'));
+  try {
+    const p12Path = path.join(tmpDir, 'pass.p12');
+    fs.writeFileSync(p12Path, Buffer.from(p12B64, 'base64'));
+    const env = { ...process.env, LP_P12_PASS: password || '' };
+    const run = (extra) => {
+      const attempt = (legacy) => execFileSync('openssl', [
+        'pkcs12', '-in', p12Path, '-passin', 'env:LP_P12_PASS', '-nodes', ...extra, ...(legacy ? ['-legacy'] : [])
+      ], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+      try { return attempt(false); } catch { return attempt(true); } // older Keychain exports need -legacy
+    };
+    const certPem = run(['-clcerts', '-nokeys']);
+    const keyPem = run(['-nocerts']);
+    if (!/BEGIN CERTIFICATE/.test(certPem.toString()) || !/PRIVATE KEY/.test(keyPem.toString())) {
+      throw new Error('The .p12 must contain the Pass Type ID certificate AND its private key.');
+    }
+    const value = { certPem, keyPem };
+    p12Cache = { key: cacheKey, value };
+    return value;
+  } catch (err) {
+    throw new Error('Could not open APPLE_PASS_CERT_P12_BASE64 (check APPLE_PASS_CERT_PASSWORD): ' + String(err.message).split('\n')[0]);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+/** Signing material from env: PEM pair (legacy vars) or single .p12 + password. */
+function getAppleCertConfig() {
+  const wwdrPem = Buffer.from(wwdrB64(), 'base64');
+  if (hasPemPair()) {
+    return {
+      certPem: Buffer.from(process.env.APPLE_PASS_CERT_PEM_B64, 'base64'),
+      keyPem: Buffer.from(process.env.APPLE_PASS_KEY_PEM_B64, 'base64'),
+      wwdrPem,
+      passphrase: process.env.APPLE_PASS_KEY_PASSPHRASE || ''
+    };
+  }
+  const { certPem, keyPem } = pemFromP12(process.env.APPLE_PASS_CERT_P12_BASE64, process.env.APPLE_PASS_CERT_PASSWORD || '');
+  return { certPem, keyPem, wwdrPem, passphrase: '' };
+}
+
+/** Readable error for the setup checklist, or null when Apple signing material opens fine. */
+function appleSigningError() {
+  if (!isAppleSigningConfigured()) return null;
+  try { getAppleCertConfig(); return null; } catch (err) { return err.message; }
 }
 
 /**
@@ -152,12 +216,7 @@ function buildApplePassJson(store, pass, publicBaseUrl) {
 }
 
 function signManifestWithOpenSSL(manifestBuffer, certConfig = null) {
-  const cfg = certConfig || {
-    certPem: Buffer.from(process.env.APPLE_PASS_CERT_PEM_B64, 'base64'),
-    keyPem: Buffer.from(process.env.APPLE_PASS_KEY_PEM_B64, 'base64'),
-    wwdrPem: Buffer.from(process.env.APPLE_WWDR_PEM_B64, 'base64'),
-    passphrase: process.env.APPLE_PASS_KEY_PASSPHRASE || ''
-  };
+  const cfg = certConfig || getAppleCertConfig();
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pkpass-sign-'));
   try {
@@ -182,10 +241,10 @@ function signManifestWithOpenSSL(manifestBuffer, certConfig = null) {
       '-outform', 'DER'
     ];
     if (cfg.passphrase) {
-      args.push('-passin', `pass:${cfg.passphrase}`);
+      args.push('-passin', 'env:LP_KEY_PASS'); // keep the passphrase out of the process list
     }
 
-    execFileSync('openssl', args, { stdio: 'pipe' });
+    execFileSync('openssl', args, { stdio: 'pipe', env: { ...process.env, LP_KEY_PASS: cfg.passphrase || '' } });
     return fs.readFileSync(sigPath);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -239,6 +298,8 @@ async function generatePkpassBuffer(store, pass, publicBaseUrl, certConfig = nul
 }
 
 module.exports = {
+  getAppleCertConfig,
+  appleSigningError,
   isAppleSigningConfigured,
   buildApplePassJson,
   signManifestWithOpenSSL,

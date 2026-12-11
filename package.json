@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node test/integration.test.js"
+    "test": "node --test test/integration.test.js test/upgrade.test.js"
   },
   "dependencies": {
     "archiver": "^7.0.1",
